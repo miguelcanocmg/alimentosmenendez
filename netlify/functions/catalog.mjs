@@ -109,6 +109,39 @@ export default async (req)=>{
       const add=Math.max(1,Number(b.stock)||50); it.activo=true; it.stock=add;
       await st.setJSON(KI,list);
       ops=await pushOp(st,{type:"reposicion",status:"completado",adminUser:adm.nombre,sku:it.sku,productName:it.name,units:add,summary:`Reposición: ${it.name} [${it.sku}] (+${add} u.)`});
+    }else if(b.action==="edit"){
+      const newName=b.name!==undefined?String(b.name).trim():it.name;
+      const newSku=b.sku!==undefined?(String(b.sku).trim().toUpperCase()||it.sku):it.sku;
+      const newCat=b.category!==undefined&&["alimentos","bebidas","varios"].includes(b.category)?b.category:it.category;
+      const newRetail=b.retailPrice!==undefined?Number(b.retailPrice):Number(it.retailPrice);
+      const newWholesale=b.wholesalePrice!==undefined?Number(b.wholesalePrice):Number(it.wholesalePrice);
+      const newRetailUnit=b.retailUnit!==undefined?(String(b.retailUnit).trim()||it.retailUnit):it.retailUnit;
+      const newWholesaleUnit=b.wholesaleUnit!==undefined?(String(b.wholesaleUnit).trim()||it.wholesaleUnit):it.wholesaleUnit;
+      const newStock=b.stock!==undefined?Number(b.stock):Number(it.stock);
+      const newImg=b.img!==undefined?(String(b.img).trim()||it.img):it.img;
+      if(!newName||!Number.isFinite(newRetail)||newRetail<=0||!Number.isFinite(newWholesale)||newWholesale<=0){
+        return Response.json({error:"Completa nombre y precios válidos mayores a 0."},{status:400});
+      }
+      if(!Number.isFinite(newStock)||newStock<0){
+        return Response.json({error:"El stock debe ser un número válido (0 o mayor)."},{status:400});
+      }
+      const cambios=[];
+      if(newName!==it.name)cambios.push(`nombre: "${it.name}" → "${newName}"`);
+      if(newSku!==it.sku)cambios.push(`SKU: ${it.sku} → ${newSku}`);
+      if(newRetail!==Number(it.retailPrice))cambios.push(`menor: ${Number(it.retailPrice).toFixed(2)} → ${newRetail.toFixed(2)}`);
+      if(newWholesale!==Number(it.wholesalePrice))cambios.push(`mayor: ${Number(it.wholesalePrice).toFixed(2)} → ${newWholesale.toFixed(2)}`);
+      if(newRetailUnit!==it.retailUnit)cambios.push(`unid. menor: ${newRetailUnit}`);
+      if(newWholesaleUnit!==it.wholesaleUnit)cambios.push(`unid. mayor: ${newWholesaleUnit}`);
+      if(newCat!==it.category)cambios.push(`cat: ${newCat}`);
+      if(Math.floor(newStock)!==Number(it.stock))cambios.push(`stock: ${it.stock} → ${Math.floor(newStock)}`);
+      if(newImg!==it.img)cambios.push("imagen actualizada");
+      it.name=newName; it.sku=newSku; it.category=newCat;
+      it.retailPrice=Number(newRetail.toFixed(2)); it.retailUnit=newRetailUnit;
+      it.wholesalePrice=Number(newWholesale.toFixed(2)); it.wholesaleUnit=newWholesaleUnit;
+      it.stock=Math.floor(newStock); if(it.stock===0)it.activo=false;
+      it.img=newImg;
+      await st.setJSON(KI,list);
+      ops=await pushOp(st,{type:"edicion",status:"completado",adminUser:adm.nombre,sku:it.sku,productName:it.name,summary:`Editó: ${it.name} [${it.sku}]${cambios.length?` (${cambios.join(" · ")})`:""}`});
     }
     return Response.json({ok:true,products:list,operations:ops},{status:200});
   }
